@@ -13,13 +13,11 @@ public class GiftShopWebViewController: UIViewController {
     private var retryButton: UIButton!
 
     private var bridgeHandler: GiftShopBridgeHandler!
-    private var tokenManager: TokenManager!
+    private var tokenRequester: TokenRequester!
     private var contactPickerDelegate: ContactPickerDelegateImpl!
 
-    private var publisherId: String = ""
-    private var campaignId: String  = ""
-    private var userId: String      = ""
     private var senderPhone: String = ""
+    private var tokenProvider: GiftShopTokenProvider = { completion in completion(nil) }
     private var config: GiftShopSDKConfig = GiftShopSDKConfig()
     private var giftShopBaseUrl: String   = ""
 
@@ -27,17 +25,13 @@ public class GiftShopWebViewController: UIViewController {
     public func goBack() { webView?.goBack() }
 
     static func create(
-        publisherId: String,
-        campaignId: String,
-        userId: String,
         senderPhone: String,
+        tokenProvider: @escaping GiftShopTokenProvider,
         config: GiftShopSDKConfig
     ) -> GiftShopWebViewController {
         let vc = GiftShopWebViewController()
-        vc.publisherId   = publisherId
-        vc.campaignId    = campaignId
-        vc.userId        = userId
         vc.senderPhone   = senderPhone
+        vc.tokenProvider = tokenProvider
         vc.config        = config
         vc.giftShopBaseUrl = InternalConfig.giftShopBaseUrl(env: config.environment)
         return vc
@@ -48,7 +42,7 @@ public class GiftShopWebViewController: UIViewController {
         view.backgroundColor = .white
         setupViews()
         setupWebView()
-        fetchJwtAndLoad()
+        requestTokenAndLoad()
     }
 
     deinit {
@@ -136,9 +130,11 @@ public class GiftShopWebViewController: UIViewController {
         webView.translatesAutoresizingMaskIntoConstraints = false
         webView.isHidden = true
 
+        #if DEBUG
         if #available(iOS 16.4, *) {
             webView.isInspectable = true
         }
+        #endif
 
         view.insertSubview(webView, at: 0)
         NSLayoutConstraint.activate([
@@ -149,9 +145,9 @@ public class GiftShopWebViewController: UIViewController {
         ])
         bridgeHandler.webView = webView
 
-        tokenManager = TokenManager(
-            network: NetworkClient(timeoutSeconds: config.timeoutSeconds),
-            publisherJwtUrl: InternalConfig.publisherJwtUrl(env: config.environment)
+        tokenRequester = TokenRequester(
+            provider: tokenProvider,
+            timeoutSeconds: config.timeoutSeconds
         )
 
         contactPickerDelegate = ContactPickerDelegateImpl { [weak self] phone in
@@ -161,37 +157,26 @@ public class GiftShopWebViewController: UIViewController {
 
     // MARK: - 토큰 / 로드
 
-    private func fetchJwtAndLoad() {
+    private func requestTokenAndLoad() {
         showLoading()
-        tokenManager.getToken(
-            publisherId: publisherId,
-            campaignId: campaignId,
-            userId: userId
-        ) { [weak self] result in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                switch result {
-                case .success(let jwt):
-                    let encoded = jwt.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? jwt
-                    let urlString = "\(self.giftShopBaseUrl)?token=\(encoded)"
-                    if let url = URL(string: urlString) {
-                        self.webView.load(URLRequest(url: url))
-                    }
-                case .failure(let error):
-                    switch error {
-                    case .invalidCampaignId, .parseFailed:
-                        self.showError("인증 오류가 발생했습니다")
-                    case .fetchFailed:
-                        self.showError("네트워크 연결을 확인해주세요")
-                    }
-                }
+        tokenRequester.request { [weak self] jwt in
+            guard let self else { return }
+            guard let jwt else {
+                self.showError("인증 오류가 발생했습니다")
+                return
             }
+            let encoded = jwt.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? jwt
+            let urlString = "\(self.giftShopBaseUrl)?token=\(encoded)"
+            guard let url = URL(string: urlString) else {
+                self.showError("인증 오류가 발생했습니다")
+                return
+            }
+            self.webView.load(URLRequest(url: url))
         }
     }
 
     @objc private func retryTapped() {
-        tokenManager.clearCache()
-        fetchJwtAndLoad()
+        requestTokenAndLoad()
     }
 
     // MARK: - 연락처

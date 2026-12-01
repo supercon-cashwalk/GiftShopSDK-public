@@ -1,9 +1,9 @@
 # GiftShop SDK — iOS 연동 가이드
 
-> 최종 수정: 2026-07-21
+> 최종 수정: 2026-11-23
 > 대상: GiftShop SDK를 앱에 탑재하는 매체사 iOS 개발자
 
-Android 연동 → [android.md](./android.md) | Bridge 프로토콜 → [bridge.md](./bridge.md)
+Android 연동 → [android.md](./android.md) | JWT 발급 (매체사 서버) → [jwt.md](./jwt.md) | Bridge 프로토콜 → [bridge.md](./bridge.md)
 
 ---
 
@@ -65,7 +65,7 @@ import GiftShopSDK
 GiftShopSDK.initialize(
     config: GiftShopSDKConfig(
         environment:    .production,  // 운영: .production / 테스트: .staging
-        timeoutSeconds: 10            // 네트워크 타임아웃 초 (기본값 10)
+        timeoutSeconds: 10            // tokenProvider가 JWT를 넘겨주기까지 기다리는 최대 초 (기본값 10)
     )
 )
 ```
@@ -74,16 +74,22 @@ GiftShopSDK.initialize(
 
 ## 5. 기프트샵 열기
 
+기프트샵 입장용 JWT는 매체사 서버가 발급합니다. 앱은 `tokenProvider`로 SDK에 JWT를 넘겨주기만 하면 됩니다. 서버 쪽 발급 규격은 [jwt.md](./jwt.md)를 참고하세요.
+
+> v1에서 쓰던 `publisherId`, `campaignId`, `userId` 파라미터는 없어졌습니다. 캠페인과 회원 정보는 JWT 안에 들어갑니다.
+
 ### 5-1. Present 방식 — 전체화면
 
 ```swift
 GiftShopSDK.launch(
     from:        self,                  // UIViewController
-    publisherId: "your-publisher-id",
-    campaignId:  "1234",
-    userId:      "user-unique-id",
     senderPhone: "01012345678"          // 선택 — 발신자 번호 자동 입력
-)
+) { completion in
+    // 로그인한 회원으로 매체사 서버에 기프트샵 입장용 JWT를 요청합니다.
+    MyApi.fetchGiftShopJwt { jwt in
+        completion(jwt)                 // 실패하면 nil
+    }
+}
 ```
 
 뒤로가기 동작: WebView 히스토리 이동 → 히스토리 없으면 화면 dismiss
@@ -92,11 +98,10 @@ GiftShopSDK.launch(
 
 ```swift
 let giftVC = GiftShopSDK.createViewController(
-    publisherId: "your-publisher-id",
-    campaignId:  "1234",
-    userId:      "user-unique-id",
     senderPhone: "01012345678"          // 선택
-)
+) { completion in
+    MyApi.fetchGiftShopJwt { jwt in completion(jwt) }
+}
 
 addChild(giftVC)
 containerView.addSubview(giftVC.view)
@@ -131,12 +136,16 @@ else { /* 앱 자체 뒤로가기 */ }
 
 | 파라미터 | 필수 | 설명 |
 |---------|:---:|------|
-| `publisherId` | ✅ | 매체사 식별자 (발급 필요) |
-| `campaignId` | ✅ | 캠페인 번호 (숫자 문자열) |
-| `userId` | ✅ | 매체앱 사용자 고유 식별자 |
+| `tokenProvider` | ✅ | 매체사 서버가 발급한 JWT를 `completion(jwt)`로 넘겨주는 함수. 실패하면 `completion(nil)` |
 | `senderPhone` | | 발신자 전화번호 (미전달 시 사용자 직접 입력) |
 
-> `publisherId`, `campaignId` 발급: yu.dongsu@thezooom.kr
+`tokenProvider` 동작:
+- SDK가 기프트샵을 열 때와 "다시 시도"를 누를 때마다 호출합니다. JWT는 매번 새로 받아 주세요.
+- `completion`은 어느 스레드에서 호출해도 됩니다. 두 번 이상 호출하면 첫 번째 값만 씁니다.
+- `timeoutSeconds` 안에 `completion`이 호출되지 않으면 에러 화면을 보여 줍니다.
+- SDK 화면이 `tokenProvider`를 들고 있으므로, 함수 안에서 `self`를 쓸 때는 `[weak self]`로 잡아 주세요(순환 참조 방지).
+
+> JWT 서명 키와 `campaignId` 발급: yu.dongsu@thezooom.kr
 
 ---
 
@@ -181,7 +190,8 @@ SDK가 내부적으로 처리하므로 매체앱 별도 처리 불필요합니�
 | 상황 | 표시 |
 |------|------|
 | 네트워크 없음 | 에러 화면 + 재시도 버튼 |
-| 인증 실패 | 에러 화면 + 재시도 버튼 |
+| JWT를 받지 못함 (`nil` 전달 또는 `timeoutSeconds` 초과) | 에러 화면 + 재시도 버튼 |
+| JWT 검증 실패 (서명·만료 등) | 기프트샵 웹이 처리 (SDK 에러 화면은 뜨지 않음) |
 | 페이지 로드 실패 | 에러 화면 + 재시도 버튼 |
 
 ---
@@ -193,10 +203,4 @@ SDK가 내부적으로 처리하므로 매체앱 별도 처리 불필요합니�
 GiftShopSDK.initialize(config: GiftShopSDKConfig(environment: .staging))
 ```
 
-테스트 계정:
-
-| userId | 잔액 | 결제 결과 |
-|--------|------|---------|
-| `success-user` | 120,000P | 정상 |
-| `fail-user` | 120,000P | 강제 실패 |
-| `low-balance-user` | 3,000P | 잔액 부족 |
+Staging에서는 기프트샵 담당자에게 받은 **Staging용** 서명 키·issuer·audience·campaignId로 매체사 서버에서 JWT를 발급하세요. 발급 방법은 [jwt.md](./jwt.md)와 같습니다.

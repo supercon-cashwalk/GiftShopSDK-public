@@ -68,21 +68,19 @@ GiftShopSDK.initialize(
 ```kotlin
 GiftShopSDK.launch(
     context     = context,
-    publisherId = "your_publisher_id",
-    campaignId  = "1234",
-    userId      = "user_001",
     senderPhone = "01012345678"  // 선택
-)
+) { onResult ->
+    myApi.fetchGiftShopJwt { jwt -> onResult(jwt) }  // 매체사 서버가 발급한 JWT, 실패하면 null
+}
 ```
 
 **탭/컨테이너 임베드 방식 (Fragment)**
 ```kotlin
 val fragment = GiftShopSDK.createFragment(
-    publisherId = "your_publisher_id",
-    campaignId  = "1234",
-    userId      = "user_001",
     senderPhone = "01012345678"  // 선택
-)
+) { onResult ->
+    myApi.fetchGiftShopJwt { jwt -> onResult(jwt) }
+}
 supportFragmentManager.beginTransaction()
     .replace(R.id.container, fragment)
     .commit()
@@ -150,21 +148,19 @@ GiftShopSDK.initialize(
 ```swift
 GiftShopSDK.launch(
     from:        self,
-    publisherId: "your_publisher_id",
-    campaignId:  "1234",
-    userId:      "user_001",
     senderPhone: "01012345678"  // 선택
-)
+) { completion in
+    MyApi.fetchGiftShopJwt { jwt in completion(jwt) }  // 매체사 서버가 발급한 JWT, 실패하면 nil
+}
 ```
 
 **탭/컨테이너 임베드 방식 (addChild)**
 ```swift
 let sdkVC = GiftShopSDK.createViewController(
-    publisherId: "your_publisher_id",
-    campaignId:  "1234",
-    userId:      "user_001",
     senderPhone: "01012345678"  // 선택
-)
+) { [weak self] completion in
+    self?.api.fetchGiftShopJwt { jwt in completion(jwt) }
+}
 
 addChild(sdkVC)
 view.addSubview(sdkVC.view)
@@ -186,13 +182,12 @@ if sdkVC.canGoBack {
 
 | 파라미터 | 타입 | 필수 | 설명 |
 |---------|------|:---:|------|
-| `publisherId` | String | ✅ | 매체사 식별자 (발급 필요) |
-| `campaignId` | String | ✅ | 캠페인 식별자 (숫자 문자열) |
-| `userId` | String | ✅ | 매체앱 사용자 식별자 |
+| `tokenProvider` | 함수 | ✅ | 매체사 서버가 발급한 기프트샵 입장용 JWT를 넘겨주는 함수. 실패하면 nil(Android는 null) |
 | `senderPhone` | String | | 발신자 전화번호 (자동 입력용) |
 
-> `publisherId`, `campaignId` 발급은 담당자에게 문의하세요.  
-> 문의: yu.dongsu@thezooom.kr
+> JWT 발급 규격은 [docs/integration/jwt.md](./docs/integration/jwt.md)를 참고하세요.  
+> 포인트 API(매체사 서버) 규격은 [docs/integration/point-api.md](./docs/integration/point-api.md)를 참고하세요.  
+> JWT 서명 키와 `campaignId` 발급 문의: yu.dongsu@thezooom.kr
 
 ---
 

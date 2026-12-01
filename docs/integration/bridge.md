@@ -127,22 +127,16 @@ SDK 처리: `launch()` / `createFragment()` 호출 시 넘긴 `senderPhone` 파�
 // Android
 GiftShopSDK.launch(
     context     = context,
-    publisherId = "your-publisher-id",
-    campaignId  = "1305",
-    userId      = "user-12345",
     senderPhone = "01012345678"
-)
+) { onResult -> myApi.fetchGiftShopJwt { jwt -> onResult(jwt) } }
 ```
 
 ```swift
 // iOS
 GiftShopSDK.launch(
     from:        viewController,
-    publisherId: "your-publisher-id",
-    campaignId:  "1305",
-    userId:      "user-12345",
     senderPhone: "01012345678"
-)
+) { completion in MyApi.fetchGiftShopJwt { jwt in completion(jwt) } }
 ```
 
 **웹 사용 예시**
@@ -280,19 +274,13 @@ GiftShopSDK.initialize(GiftShopSDKConfig(environment = Environment.STAGING))
 // Activity로 열기
 GiftShopSDK.launch(
     context     = context,
-    publisherId = "backend-giftshop-test",
-    campaignId  = "1305",
-    userId      = "success-user",
     senderPhone = "01012345678"
-)
+) { onResult -> myApi.fetchGiftShopJwt { jwt -> onResult(jwt) } }
 
 // Fragment로 열기
 val fragment = GiftShopSDK.createFragment(
-    publisherId = "backend-giftshop-test",
-    campaignId  = "1305",
-    userId      = "success-user",
     senderPhone = "01012345678"
-)
+) { onResult -> myApi.fetchGiftShopJwt { jwt -> onResult(jwt) } }
 ```
 
 ```swift
@@ -302,25 +290,13 @@ GiftShopSDK.initialize(config: GiftShopSDKConfig(environment: .staging))
 // Present로 열기
 GiftShopSDK.launch(
     from:        viewController,
-    publisherId: "backend-giftshop-test",
-    campaignId:  "1305",
-    userId:      "success-user",
     senderPhone: "01012345678"
-)
+) { completion in MyApi.fetchGiftShopJwt { jwt in completion(jwt) } }
 
 // Embed로 열기
 let vc = GiftShopSDK.createViewController(
-    publisherId: "backend-giftshop-test",
-    campaignId:  "1305",
-    userId:      "success-user",
     senderPhone: "01012345678"
-)
+) { completion in MyApi.fetchGiftShopJwt { jwt in completion(jwt) } }
 ```
 
-### 테스트 userId
-
-| userId | 잔액 | 결제 결과 | 테스트 목적 |
-|--------|------|----------|------------|
-| `success-user` | 120,000P | 정상 차감 | 정상 결제 플로우 |
-| `fail-user` | 120,000P | 차감 강제 실패 | 결제 실패 처리 |
-| `low-balance-user` | 3,000P | 정상 차감 | 잔액 부족 처리 |
+Staging용 JWT는 매체사 서버에서 **Staging용** 서명 키로 발급합니다. 자세한 내용은 [jwt.md](./jwt.md)를 참고하세요.
