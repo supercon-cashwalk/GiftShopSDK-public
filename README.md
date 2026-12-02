@@ -241,6 +241,7 @@ open GiftShopSampleApp.xcodeproj
 | Web → Native | `GiftShopBridge.goBack()` | 뒤로가기 |
 | Web → Native | `GiftShopBridge.canGoBack()` | 뒤로가기 가능 여부 (Boolean) |
 | Web → Native | `GiftShopBridge.getMyPhoneNumber()` | 발신자 번호 반환 |
+| Web → Native | `GiftShopBridge.exitToApp()` | SDK 화면을 닫고 앱으로 돌아가기 (Fragment·addChild 방식은 동작 없음) |
 | Native → Web | `window.onContactPicked(phone)` | 선택된 연락처 번호 전달 |
 | Native → Web | `window.updateSenderPhone(phone)` | 발신자 번호 업데이트 |
 

@@ -8,7 +8,7 @@ class GiftShopBridgeHandler: NSObject, WKScriptMessageHandler {
     var onPickContact: (() -> Void)?
     var onGoBackNoHistory: (() -> Void)?
 
-    private let handlerNames = ["pickContact", "goBack", "canGoBack", "getMyPhoneNumber"]
+    private let handlerNames = ["pickContact", "goBack", "canGoBack", "getMyPhoneNumber", "exitToApp"]
 
     init(senderPhone: String) {
         self.senderPhone = senderPhone
@@ -41,6 +41,9 @@ class GiftShopBridgeHandler: NSObject, WKScriptMessageHandler {
                 } else {
                     self.onGoBackNoHistory?()
                 }
+            case "exitToApp":
+                // 히스토리와 상관없이 SDK 화면을 닫는다(goBack에서 돌아갈 페이지가 없을 때와 같은 동작).
+                self.onGoBackNoHistory?()
             case "canGoBack":
                 // 동기 반환값은 폴리필의 _giftShopCanGoBack으로 처리 — 여기서는 무시
                 break
@@ -84,6 +87,9 @@ class GiftShopBridgeHandler: NSObject, WKScriptMessageHandler {
             },
             goBack: function() {
                 window.webkit.messageHandlers.goBack.postMessage(null);
+            },
+            exitToApp: function() {
+                window.webkit.messageHandlers.exitToApp.postMessage(null);
             },
             canGoBack: function() {
                 return window._giftShopCanGoBack;
