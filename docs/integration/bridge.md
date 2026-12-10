@@ -32,8 +32,10 @@ GiftShop SDK는 WebView와 Native 앱 간 통신에 JavaScript Bridge를 사용�
 | 2 | Web → Native | `GiftShopBridge.goBack()` | ✅ | ✅ | |
 | 3 | Web → Native | `GiftShopBridge.canGoBack()` | ✅ | ✅ | iOS: 폴리필 동기값 |
 | 4 | Web → Native | `GiftShopBridge.getMyPhoneNumber()` | ✅ | ✅ | iOS: 폴리필 동기값 |
-| 5 | Native → Web | `window.onContactPicked(phone)` | ✅ | ✅ | 웹에서 구현 필요 |
-| 6 | Native → Web | `window.updateSenderPhone(phone)` | ✅ | ✅ | 웹에서 구현 필요 |
+| 5 | Web → Native | `GiftShopBridge.exitToApp()` | ✅ | ✅ | 2.0.1부터 |
+| 6 | Web → Native | `GiftShopBridge.canExitToApp()` | ✅ | ✅ | 2.0.2부터, iOS: 폴리필 동기값 |
+| 7 | Native → Web | `window.onContactPicked(phone)` | ✅ | ✅ | 웹에서 구현 필요 |
+| 8 | Native → Web | `window.updateSenderPhone(phone)` | ✅ | ✅ | 웹에서 구현 필요 |
 
 ---
 
@@ -152,6 +154,35 @@ document.addEventListener('DOMContentLoaded', function() {
 
 ---
 
+### 3.5 `GiftShopBridge.exitToApp()`
+
+웹 히스토리와 관계없이 SDK 화면을 닫고 매체앱으로 돌아갑니다.
+
+```javascript
+GiftShopBridge.exitToApp();
+```
+
+SDK 처리: `launch()`로 연 화면만 닫습니다(Android `finish()`, iOS `dismiss`). 탭 안에 넣은 화면(`createFragment()` / `createViewController()`)에서는 아무 동작도 하지 않습니다.
+
+---
+
+### 3.6 `GiftShopBridge.canExitToApp()`
+
+`exitToApp()`으로 SDK 화면을 닫을 수 있는지 반환합니다. 웹은 `true`일 때만 홈 화면에 앱으로 돌아가는 버튼을 보여 줍니다.
+
+```javascript
+const canExit = typeof GiftShopBridge?.canExitToApp === 'function' && GiftShopBridge.canExitToApp(); // Boolean
+```
+
+| 항목 | 내용 |
+|------|------|
+| 파라미터 | 없음 |
+| 반환값 | `Boolean` — `true`: `launch()`로 연 화면 / `false`: 탭 안에 넣은 화면 |
+
+> 2.0.1 이하 SDK에는 이 메서드가 없으므로, 웹은 메서드가 없으면 `false`로 처리합니다.
+
+---
+
 ## 4. Native → Web
 
 ### 4.1 `window.onContactPicked(phone)`
@@ -216,11 +247,14 @@ iOS는 `WKUserScript`로 문서 로드 시작 시점에 폴리필을 주입합�
 // 주입되는 폴리필 (GiftShopBridge.swift — makePolyfillScript)
 window._giftShopSenderPhone = "<senderPhone>";  // 네이티브 주입값
 window._giftShopCanGoBack   = false;            // didFinish마다 갱신
+window._giftShopCanExitToApp = true/false;      // launch()로 열면 true
 
 window.GiftShopBridge = {
     pickContact:      function() { window.webkit.messageHandlers.pickContact.postMessage(null); },
     goBack:           function() { window.webkit.messageHandlers.goBack.postMessage(null); },
+    exitToApp:        function() { window.webkit.messageHandlers.exitToApp.postMessage(null); },
     canGoBack:        function() { return window._giftShopCanGoBack; },
+    canExitToApp:     function() { return window._giftShopCanExitToApp; },
     getMyPhoneNumber: function() { return window._giftShopSenderPhone; }
 };
 ```
@@ -257,7 +291,7 @@ window.GiftShopBridge = {
 |------|---------|-----|
 | 허용 도메인 | `*.mysticbox.kr` | `*.mysticbox.kr` |
 | 외부 URL | 시스템 브라우저 위임 | `UIApplication.open()` |
-| HTTP 통신 | `usesCleartextTraffic="false"` | ATS 기본 (HTTPS 전용) |
+| HTTP 통신 | HTTPS 주소만 WebView에서 열기, `MIXED_CONTENT_NEVER_ALLOW` | ATS 기본 (HTTPS 전용) |
 | JS 문자열 전달 | `JSONObject.quote()` | `String.jsonEscaped` 확장 |
 | 원격 디버깅 | DEBUG: `WebContentsDebugging` 활성화 | iOS 16.4+: `isInspectable = true` |
 

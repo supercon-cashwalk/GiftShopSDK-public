@@ -20,6 +20,7 @@ public class GiftShopWebViewController: UIViewController {
     private var tokenProvider: GiftShopTokenProvider = { completion in completion(nil) }
     private var config: GiftShopSDKConfig = GiftShopSDKConfig()
     private var giftShopBaseUrl: String   = ""
+    private var canExitToApp: Bool = false
 
     public var canGoBack: Bool { webView?.canGoBack ?? false }
     public func goBack() { webView?.goBack() }
@@ -27,9 +28,11 @@ public class GiftShopWebViewController: UIViewController {
     static func create(
         senderPhone: String,
         tokenProvider: @escaping GiftShopTokenProvider,
-        config: GiftShopSDKConfig
+        config: GiftShopSDKConfig,
+        canExitToApp: Bool = false
     ) -> GiftShopWebViewController {
         let vc = GiftShopWebViewController()
+        vc.canExitToApp  = canExitToApp
         vc.senderPhone   = senderPhone
         vc.tokenProvider = tokenProvider
         vc.config        = config
@@ -110,7 +113,7 @@ public class GiftShopWebViewController: UIViewController {
     }
 
     private func setupWebView() {
-        bridgeHandler = GiftShopBridgeHandler(senderPhone: senderPhone)
+        bridgeHandler = GiftShopBridgeHandler(senderPhone: senderPhone, canExitToApp: canExitToApp)
         bridgeHandler.onGoBackNoHistory = { [weak self] in
             guard let self else { return }
             // launch() 방식(fullScreen present)이면 dismiss, addChild() 방식이면 no-op

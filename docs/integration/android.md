@@ -142,29 +142,11 @@ SDK가 자동 선언하는 권한:
 
 ---
 
-## 7. networkSecurityConfig 충돌 대응
+## 7. 네트워크 설정
 
-매체앱에 `networkSecurityConfig`가 이미 선언된 경우 AndroidManifest.xml에 다음을 추가합니다.
+SDK는 매체앱의 네트워크 보안 설정(`networkSecurityConfig`, `usesCleartextTraffic`)을 바꾸지 않습니다. 기프트샵 화면은 `https://*.mysticbox.kr` 주소만 WebView에서 열고, 그 밖의 주소는 시스템 브라우저로 넘깁니다. 매체앱에서 따로 설정할 것은 없습니다.
 
-```xml
-<manifest xmlns:android="..."
-    xmlns:tools="http://schemas.android.com/tools">
-
-    <application
-        android:networkSecurityConfig="@xml/your_config"
-        tools:replace="android:networkSecurityConfig">
-```
-
-매체앱 네트워크 보안 설정에 `mysticbox.kr` 도메인을 포함해야 합니다:
-
-```xml
-<!-- res/xml/your_config.xml -->
-<network-security-config>
-    <domain-config cleartextTrafficPermitted="false">
-        <domain includeSubdomains="true">mysticbox.kr</domain>
-    </domain-config>
-</network-security-config>
-```
+> 2.0.1 이하 SDK는 매니페스트에 `networkSecurityConfig`를 선언해서, 매체앱에 같은 속성이 있으면 `tools:replace`가 필요했습니다.
 
 ---
 

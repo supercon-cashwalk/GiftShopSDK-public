@@ -11,7 +11,7 @@ Android 연동 → [android.md](./android.md) | JWT 발급 (매체사 서버) �
 
 | 항목 | 최솟값 |
 |------|--------|
-| iOS | 14.0+ |
+| iOS | 15.0+ |
 | Swift | 5.9+ |
 | Xcode | 15.0+ |
 | 배포 방식 | Swift Package Manager (SPM) |

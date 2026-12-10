@@ -25,7 +25,7 @@ giftshop/
 
 | | Android | iOS |
 |---|---|---|
-| 최소 버전 | API 26 (Android 8.0) | iOS 14.0 |
+| 최소 버전 | API 26 (Android 8.0) | iOS 15.0 |
 | 언어 | Kotlin 1.9+ | Swift 5.9+ |
 | 빌드 도구 | Gradle 8+ | Xcode 15+ |
 

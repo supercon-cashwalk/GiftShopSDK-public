@@ -5,20 +5,22 @@ class GiftShopBridgeHandler: NSObject, WKScriptMessageHandler {
 
     weak var webView: WKWebView?
     var senderPhone: String
+    let canExitToApp: Bool
     var onPickContact: (() -> Void)?
     var onGoBackNoHistory: (() -> Void)?
 
     private let handlerNames = ["pickContact", "goBack", "canGoBack", "getMyPhoneNumber", "exitToApp"]
 
-    init(senderPhone: String) {
+    init(senderPhone: String, canExitToApp: Bool) {
         self.senderPhone = senderPhone
+        self.canExitToApp = canExitToApp
     }
 
     func register(to configuration: WKWebViewConfiguration) {
         handlerNames.forEach {
             configuration.userContentController.add(self, name: $0)
         }
-        let script = GiftShopBridgeHandler.makePolyfillScript(senderPhone: senderPhone)
+        let script = GiftShopBridgeHandler.makePolyfillScript(senderPhone: senderPhone, canExitToApp: canExitToApp)
         configuration.userContentController.addUserScript(script)
     }
 
@@ -76,11 +78,12 @@ class GiftShopBridgeHandler: NSObject, WKScriptMessageHandler {
         )
     }
 
-    static func makePolyfillScript(senderPhone: String) -> WKUserScript {
+    static func makePolyfillScript(senderPhone: String, canExitToApp: Bool) -> WKUserScript {
         let escaped = senderPhone.jsonEscaped
         let source = """
         window._giftShopSenderPhone = \(escaped);
         window._giftShopCanGoBack = false;
+        window._giftShopCanExitToApp = \(canExitToApp ? "true" : "false");
         window.GiftShopBridge = {
             pickContact: function() {
                 window.webkit.messageHandlers.pickContact.postMessage(null);
@@ -93,6 +96,9 @@ class GiftShopBridgeHandler: NSObject, WKScriptMessageHandler {
             },
             canGoBack: function() {
                 return window._giftShopCanGoBack;
+            },
+            canExitToApp: function() {
+                return window._giftShopCanExitToApp;
             },
             getMyPhoneNumber: function() {
                 return window._giftShopSenderPhone;

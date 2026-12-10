@@ -19,7 +19,8 @@ public final class GiftShopSDK {
         let vc = GiftShopWebViewController.create(
             senderPhone: senderPhone,
             tokenProvider: tokenProvider,
-            config: config
+            config: config,
+            canExitToApp: true
         )
         vc.modalPresentationStyle = .fullScreen
         viewController.present(vc, animated: true)
