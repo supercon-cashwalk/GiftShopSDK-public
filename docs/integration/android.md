@@ -1,6 +1,6 @@
 # GiftShop SDK — Android 연동 가이드
 
-> 최종 수정: 2026-11-23
+> 최종 수정: 2026-12-23
 > 대상: GiftShop SDK를 앱에 탑재하는 매체사 Android 개발자
 
 iOS 연동 → [ios.md](./ios.md) | JWT 발급 (매체사 서버) → [jwt.md](./jwt.md) | Bridge 프로토콜 → [bridge.md](./bridge.md)
@@ -95,12 +95,21 @@ supportFragmentManager.beginTransaction()
     .commit()
 ```
 
-뒤로가기 직접 처리:
+뒤로가기 직접 처리 (Fragment를 담은 Activity):
 
 ```kotlin
-if (fragment.canGoBack()) fragment.goBack()
-else { /* 앱 자체 뒤로가기 */ }
+onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+    override fun handleOnBackPressed() {
+        if (fragment.isVisible && fragment.canGoBack()) {
+            fragment.goBack()
+        } else {
+            // 앱의 뒤로가기 처리 (이전 탭으로 이동, 앱 종료 등)
+        }
+    }
+})
 ```
+
+> targetSdk 36 이상인 앱은 Android 16부터 `onBackPressed()`가 호출되지 않으므로 `OnBackPressedCallback`을 사용합니다.
 
 ### 4-3. 방식 비교
 
@@ -125,7 +134,7 @@ else { /* 앱 자체 뒤로가기 */ }
 - `timeoutSeconds` 안에 `onResult`가 호출되지 않으면 에러 화면을 보여 줍니다.
 - SDK가 마지막으로 넘긴 `tokenProvider`를 보관하므로, 안에서 Activity·Fragment를 직접 참조하지 마세요(메모리 누수 방지).
 
-> JWT 서명 키와 `campaignId` 발급: yu.dongsu@thezooom.kr
+> JWT 서명 키와 `campaignId`는 기프트샵 담당자가 발급합니다.
 
 ---
 
@@ -139,6 +148,9 @@ SDK가 자동 선언하는 권한:
 
 매체앱이 별도 선언할 권한: **없음**
 - 연락처 선택은 시스템 피커(`Intent.ACTION_PICK`) 사용 → `READ_CONTACTS` 불필요
+- 1:1 문의 사진 첨부는 시스템 선택 화면(`Intent.ACTION_GET_CONTENT`)에서 저장된 사진을 고르는 방식 → 저장소·카메라 권한 불필요
+
+> 사진 첨부는 SDK 2.0.3부터 지원합니다. 2.0.2 이하에서는 사진 첨부 버튼을 눌러도 선택 화면이 열리지 않습니다.
 
 ---
 
@@ -152,26 +164,29 @@ SDK는 매체앱의 네트워크 보안 설정(`networkSecurityConfig`, `usesCle
 
 ## 8. Google Play 데이터 보안 선언
 
-GiftShop SDK 탑재 시 Play Console → **앱 콘텐츠 → 데이터 보안**에 선언합니다.
+기프트샵이 받는 데이터는 아래와 같습니다. 스토어 개인정보 항목을 작성할 때 참고해 주세요.
 
-| 데이터 유형 | 수집 | 목적 |
-|------------|:---:|------|
-| 기기 또는 기타 ID | O | 앱 기능 (사용자 식별) |
+| 데이터 유형 | 수집하는 때 | 목적 |
+|------------|------------|------|
+| 사용자 ID | 기프트샵에 들어올 때 (매체사 회원 식별자) | 앱 기능 |
+| 전화번호 | 주문할 때, 1:1 문의를 등록할 때 | 앱 기능 |
+| 구매 내역 | 주문할 때 | 앱 기능 |
+| 기타 사용자 제작 콘텐츠 | 1:1 문의를 등록할 때 (문의 내용) | 앱 기능 |
+| 사진 | 1:1 문의에 사진을 첨부할 때 (선택) | 앱 기능 |
 
-> 기기 전화번호는 SDK가 직접 수집하지 않습니다. 발신자 번호는 매체앱이 `senderPhone`으로 전달하거나 사용자가 직접 입력합니다.
+> SDK는 기기에서 전화번호나 기기 ID를 읽지 않습니다. 전화번호는 매체앱이 `senderPhone`으로 전달한 값이거나, 사용자가 입력하거나 연락처에서 고른 값입니다.
 
 ---
 
 ## 9. 에러 처리
 
-SDK가 내부적으로 처리하므로 매체앱 별도 처리 불필요합니다.
-
 | 상황 | 표시 |
 |------|------|
-| 네트워크 없음 | 에러 화면 + 재시도 버튼 |
-| JWT를 받지 못함 (`null` 전달 또는 `timeoutSeconds` 초과) | 에러 화면 + 재시도 버튼 |
+| JWT를 받지 못함 (`null` 전달 또는 `timeoutSeconds` 초과) | 에러 화면("인증 오류가 발생했습니다") + "다시 시도" 버튼 |
+| 화면을 열지 못함 (네트워크 없음, 접속 실패, 불러오는 중 연결 끊김 등) | 에러 화면("페이지를 불러올 수 없습니다") + "다시 시도" 버튼 |
 | JWT 검증 실패 (서명·만료 등) | 기프트샵 웹이 처리 (SDK 에러 화면은 뜨지 않음) |
-| 페이지 로드 실패 | 에러 화면 + 재시도 버튼 |
+
+"다시 시도"를 누르면 SDK가 `tokenProvider`를 다시 호출해 기프트샵을 다시 엽니다.
 
 ---
 

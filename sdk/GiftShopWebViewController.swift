@@ -117,7 +117,8 @@ public class GiftShopWebViewController: UIViewController {
         bridgeHandler.onGoBackNoHistory = { [weak self] in
             guard let self else { return }
             // launch() 방식(fullScreen present)이면 dismiss, addChild() 방식이면 no-op
-            if self.presentingViewController != nil {
+            // 탭 안에서는 presentingViewController가 매체앱 화면을 띄운 화면을 가리킬 수 있어 parent도 본다.
+            if self.parent == nil, self.presentingViewController != nil {
                 self.dismiss(animated: true)
             }
         }

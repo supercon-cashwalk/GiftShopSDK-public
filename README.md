@@ -5,22 +5,6 @@ Android(Kotlin)와 iOS(Swift) 두 플랫폼을 지원합니다.
 
 ---
 
-## 프로젝트 구조
-
-```
-giftshop/
-├── aos/
-│   ├── sdk/        Android SDK (AAR 라이브러리)
-│   └── sample/     Android 샘플앱
-├── ios/
-│   ├── sdk/        iOS SDK (Swift Package)
-│   ├── sample/     iOS 샘플앱
-│   └── Package.swift
-└── docs/           설계·분석 문서
-```
-
----
-
 ## 요구사항
 
 | | Android | iOS |
@@ -35,17 +19,17 @@ giftshop/
 
 ### 설치
 
-```kotlin
-// settings.gradle.kts
-dependencyResolutionManagement {
-    repositories {
-        maven { url = uri("https://repo.mysticbox.kr/android") }
-    }
-}
+[GitHub Releases](https://github.com/supercon-cashwalk/GiftShopSDK-public/releases/latest)에서 `GiftShopSDK.aar`를 받아 `app/libs/`에 복사한 뒤 추가합니다.
 
+```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("com.ourcompany:giftshop-sdk:1.0.0")
+    implementation(files("libs/GiftShopSDK.aar"))
+    // SDK 내부 의존성
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0")
 }
 ```
 
@@ -88,18 +72,25 @@ supportFragmentManager.beginTransaction()
 
 뒤로가기 처리:
 ```kotlin
-override fun onBackPressed() {
-    if (fragment.canGoBack()) fragment.goBack()
-    else super.onBackPressed()
-}
+onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+    override fun handleOnBackPressed() {
+        if (fragment.isVisible && fragment.canGoBack()) {
+            fragment.goBack()
+        } else {
+            // 앱의 뒤로가기 처리 (이전 탭으로 이동, 앱 종료 등)
+        }
+    }
+})
 ```
+
+> targetSdk 36 이상인 앱은 Android 16부터 `onBackPressed()`가 호출되지 않으므로 `OnBackPressedCallback`을 사용합니다.
 
 ### 권한
 
 SDK가 자동으로 선언하는 권한:
 - `android.permission.INTERNET`
 
-매체앱이 직접 선언해야 하는 권한: 없음 (연락처 선택은 시스템 UI 사용)
+매체앱이 직접 선언해야 하는 권한: 없음 (연락처 선택과 1:1 문의 사진 첨부는 시스템 UI 사용)
 
 ---
 
@@ -115,16 +106,22 @@ SDK가 자동으로 선언하는 권한:
 **Swift Package Manager (Package.swift)**
 ```swift
 dependencies: [
-    .package(url: "https://github.com/supercon-cashwalk/GiftShopSDK-public", from: "1.0.0")
+    .package(url: "https://github.com/supercon-cashwalk/GiftShopSDK-public", from: "2.0.3")
 ]
 ```
 
-### Info.plist 필수 설정
+### Info.plist 설정
 
-SDK가 연락처 UI를 사용하므로 매체앱의 `Info.plist`에 반드시 추가해야 합니다.  
-미추가 시 **런타임 크래시** 발생합니다.
+매체앱의 `Info.plist`에 아래 키를 추가합니다.
+
+| 키 | 필요 여부 | 설명 |
+|---|:---:|---|
+| `NSCameraUsageDescription` | 필수 | 1:1 문의에서 "사진 찍기"를 고르면 카메라가 열립니다. 이 키가 없으면 iOS가 앱을 종료합니다 |
+| `NSContactsUsageDescription` | 권장 | 없어도 연락처 선택은 동작합니다. App Store 제출 검사에서 요구할 수 있습니다 |
 
 ```xml
+<key>NSCameraUsageDescription</key>
+<string>1:1 문의에 첨부할 사진을 찍기 위해 사용합니다</string>
 <key>NSContactsUsageDescription</key>
 <string>선물 받을 연락처를 선택하기 위해 사용합니다</string>
 ```
@@ -187,7 +184,7 @@ if sdkVC.canGoBack {
 
 > JWT 발급 규격은 [docs/integration/jwt.md](./docs/integration/jwt.md)를 참고하세요.  
 > 포인트 API(매체사 서버) 규격은 [docs/integration/point-api.md](./docs/integration/point-api.md)를 참고하세요.  
-> JWT 서명 키와 `campaignId` 발급 문의: yu.dongsu@thezooom.kr
+> JWT 서명 키와 `campaignId`는 기프트샵 담당자가 발급합니다.
 
 ---
 
@@ -202,32 +199,14 @@ if sdkVC.canGoBack {
 
 ## 에러 처리
 
-SDK는 내부적으로 에러를 처리하며, 화면에 에러 UI와 재시도 버튼을 자동으로 표시합니다.
+오류가 나면 아래와 같이 표시합니다. "다시 시도"를 누르면 `tokenProvider`를 다시 호출해 기프트샵을 다시 엽니다.
 
-| 상황 | 표시 메시지 |
-|------|-----------|
-| 잘못된 파라미터 | 인증 오류가 발생했습니다 |
-| 네트워크 오류 | 네트워크 연결을 확인해주세요 |
-| 페이지 로드 실패 | 페이지를 불러올 수 없습니다 |
-
----
-
-## 샘플앱 실행
-
-**Android**
-```bash
-# Android Studio에서 aos/sample 모듈 실행
-# 또는
-export JAVA_HOME=$(/usr/libexec/java_home -v 17)
-./gradlew :app:installDebug
-```
-
-**iOS**
-```bash
-cd ios/sample
-xcodegen generate
-open GiftShopSampleApp.xcodeproj
-```
+| 상황 | Android | iOS |
+|------|---------|-----|
+| JWT를 받지 못함 (`null`/`nil` 전달 또는 `timeoutSeconds` 초과) | "인증 오류가 발생했습니다" + 다시 시도 | "인증 오류가 발생했습니다" + 다시 시도 |
+| 화면을 열지 못함 (네트워크 없음, 접속 실패 등) | "페이지를 불러올 수 없습니다" + 다시 시도 | "페이지를 불러올 수 없습니다" + 다시 시도 |
+| 화면을 불러오는 중 연결이 끊김 | "페이지를 불러올 수 없습니다" + 다시 시도 | "네트워크 연결을 확인해주세요" + 다시 시도 |
+| JWT 검증 실패 (서명 오류, 만료 등) | 기프트샵 화면에서 안내 | 기프트샵 화면에서 안내 |
 
 ---
 
@@ -242,6 +221,7 @@ open GiftShopSampleApp.xcodeproj
 | Web → Native | `GiftShopBridge.canGoBack()` | 뒤로가기 가능 여부 (Boolean) |
 | Web → Native | `GiftShopBridge.getMyPhoneNumber()` | 발신자 번호 반환 |
 | Web → Native | `GiftShopBridge.exitToApp()` | SDK 화면을 닫고 앱으로 돌아가기 (Fragment·addChild 방식은 동작 없음) |
+| Web → Native | `GiftShopBridge.canExitToApp()` | `exitToApp()`으로 닫을 수 있는지 여부 (Boolean) |
 | Native → Web | `window.onContactPicked(phone)` | 선택된 연락처 번호 전달 |
 | Native → Web | `window.updateSenderPhone(phone)` | 발신자 번호 업데이트 |
 
@@ -249,7 +229,7 @@ open GiftShopSampleApp.xcodeproj
 
 ## 보안
 
-- JWT 토큰은 SDK 내부에서 자동 발급·갱신 (55분 TTL)
+- 입장용 JWT는 매체사 서버가 발급하고, SDK는 `tokenProvider`로 받아 쓰기만 함 (서명 키는 앱에 넣지 않음)
 - HTTPS 전용 통신 (HTTP 차단)
 - 허용 도메인 외부 URL은 시스템 브라우저(Safari/Chrome)로 위임
 - 디버그 빌드에서만 WebView 원격 디버깅 활성화

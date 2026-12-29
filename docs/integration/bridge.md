@@ -1,6 +1,6 @@
 # GiftShop SDK — Bridge 프로토콜 명세
 
-> 최종 수정: 2026-07-21
+> 최종 수정: 2026-12-23
 > 대상: GiftShop SDK를 탑재하는 웹앱 개발자 및 SDK 내부 구현자
 
 Android 연동 → [android.md](./android.md) | iOS 연동 → [ios.md](./ios.md)
@@ -30,12 +30,12 @@ GiftShop SDK는 WebView와 Native 앱 간 통신에 JavaScript Bridge를 사용�
 |---|------|--------------|---------|-----|------|
 | 1 | Web → Native | `GiftShopBridge.pickContact()` | ✅ | ✅ | |
 | 2 | Web → Native | `GiftShopBridge.goBack()` | ✅ | ✅ | |
-| 3 | Web → Native | `GiftShopBridge.canGoBack()` | ✅ | ✅ | iOS: 폴리필 동기값 |
+| 3 | Web → Native | `GiftShopBridge.canGoBack()` | ✅ | ✅ | Android는 2.0.3부터, iOS: 폴리필 동기값 |
 | 4 | Web → Native | `GiftShopBridge.getMyPhoneNumber()` | ✅ | ✅ | iOS: 폴리필 동기값 |
 | 5 | Web → Native | `GiftShopBridge.exitToApp()` | ✅ | ✅ | 2.0.1부터 |
 | 6 | Web → Native | `GiftShopBridge.canExitToApp()` | ✅ | ✅ | 2.0.2부터, iOS: 폴리필 동기값 |
 | 7 | Native → Web | `window.onContactPicked(phone)` | ✅ | ✅ | 웹에서 구현 필요 |
-| 8 | Native → Web | `window.updateSenderPhone(phone)` | ✅ | ✅ | 웹에서 구현 필요 |
+| 8 | Native → Web | `window.updateSenderPhone(phone)` | ✅ | ✅ | 선택 (웹에 없으면 건너뜀) |
 
 ---
 
@@ -211,7 +211,7 @@ window.onContactPicked = function(phone) {
 
 페이지 로드 완료 시 SDK가 자동 호출합니다. `senderPhone`이 비어있으면 호출되지 않습니다.
 
-> 웹에서 **전역 함수**로 반드시 구현해야 합니다.
+> 선택 사항입니다. 발신자 번호는 `getMyPhoneNumber()`로도 가져올 수 있습니다.
 
 ```javascript
 window.updateSenderPhone = function(phone) {
@@ -278,10 +278,10 @@ window.GiftShopBridge = {
 | 권한 | 필요 Bridge | 선언 주체 |
 |------|-------------|----------|
 | `INTERNET` (Android) | 네트워크 통신 전체 | SDK 매니페스트 자동 선언 |
-| `NSContactsUsageDescription` (iOS) | `pickContact` | 매체앱 Info.plist |
+| `NSContactsUsageDescription` (iOS, 권장) | `pickContact` | 매체앱 Info.plist |
 
 > Android는 시스템 연락처 피커(`ACTION_PICK`) 사용으로 `READ_CONTACTS` 권한 불필요.  
-> iOS는 `CNContactPickerViewController` 사용 시 Info.plist에 `NSContactsUsageDescription` 필요.
+> iOS도 시스템 선택 화면(`CNContactPickerViewController`)을 사용해 권한 없이 동작합니다. 다만 App Store 제출 검사에서 요구할 수 있어 Info.plist에 `NSContactsUsageDescription`을 추가하는 것을 권장합니다.
 
 ---
 

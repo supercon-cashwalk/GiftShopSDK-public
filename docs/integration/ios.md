@@ -1,6 +1,6 @@
 # GiftShop SDK — iOS 연동 가이드
 
-> 최종 수정: 2026-11-23
+> 최종 수정: 2026-12-23
 > 대상: GiftShop SDK를 앱에 탑재하는 매체사 iOS 개발자
 
 Android 연동 → [android.md](./android.md) | JWT 발급 (매체사 서버) → [jwt.md](./jwt.md) | Bridge 프로토콜 → [bridge.md](./bridge.md)
@@ -31,27 +31,38 @@ https://github.com/supercon-cashwalk/GiftShopSDK-public
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/supercon-cashwalk/GiftShopSDK-public", from: "1.0.0")
+    .package(url: "https://github.com/supercon-cashwalk/GiftShopSDK-public", from: "2.0.3")
 ],
 targets: [
-    .target(name: "YourApp", dependencies: ["GiftShopSDK"])
+    .target(name: "YourApp", dependencies: [
+        .product(name: "GiftShopSDK", package: "GiftShopSDK-public")
+    ])
 ]
 ```
 
 ---
 
-## 3. Info.plist 필수 설정
+## 3. Info.plist 설정
 
-> ⚠️ **미설정 시 런타임 크래시 발생**
+### 3-1. 카메라 (필수)
 
-SDK가 연락처 UI(`CNContactPickerViewController`)를 사용하므로 매체앱의 `Info.plist`에 반드시 추가해야 합니다.
+기프트샵 1:1 문의에는 사진을 첨부할 수 있습니다. 사용자가 "사진 찍기"를 고르면 카메라가 열리므로, 매체앱의 `Info.plist`에 아래 키를 반드시 추가해야 합니다.
+
+```xml
+<key>NSCameraUsageDescription</key>
+<string>1:1 문의에 첨부할 사진을 찍기 위해 사용합니다</string>
+```
+
+> ⚠️ 이 키가 없으면 "사진 찍기"를 고를 때 iOS가 앱을 종료합니다. 사진 보관함이나 파일에서 고를 때는 권한 키가 필요 없습니다.
+
+### 3-2. 연락처 (권장)
+
+연락처 선택은 시스템 선택 화면(`CNContactPickerViewController`)을 사용하므로, 아래 키가 없어도 동작하고 권한 팝업도 뜨지 않습니다. 다만 SDK가 연락처 API를 참조하므로 App Store 제출 검사에서 이 키를 요구할 수 있어, 추가해 두는 것을 권장합니다.
 
 ```xml
 <key>NSContactsUsageDescription</key>
 <string>선물 받을 연락처를 선택하기 위해 사용합니다</string>
 ```
-
-> `CNContactPickerViewController`는 앱 권한 팝업 없이 동작하지만, 이 키가 없으면 Apple이 앱 실행을 거부합니다.
 
 ---
 
@@ -145,7 +156,7 @@ else { /* 앱 자체 뒤로가기 */ }
 - `timeoutSeconds` 안에 `completion`이 호출되지 않으면 에러 화면을 보여 줍니다.
 - SDK 화면이 `tokenProvider`를 들고 있으므로, 함수 안에서 `self`를 쓸 때는 `[weak self]`로 잡아 주세요(순환 참조 방지).
 
-> JWT 서명 키와 `campaignId` 발급: yu.dongsu@thezooom.kr
+> JWT 서명 키와 `campaignId`는 기프트샵 담당자가 발급합니다.
 
 ---
 
@@ -153,23 +164,27 @@ else { /* 앱 자체 뒤로가기 */ }
 
 | 항목 | 필요 여부 | 비고 |
 |------|:--------:|------|
-| `NSContactsUsageDescription` (Info.plist) | ✅ 필수 | 미설정 시 크래시 |
+| `NSCameraUsageDescription` (Info.plist) | ✅ 필수 | 1:1 문의 "사진 찍기"에 사용. 없으면 iOS가 앱을 종료 |
+| `NSContactsUsageDescription` (Info.plist) | 권장 | 없어도 동작. App Store 제출 검사에서 요구할 수 있음 |
 | 런타임 연락처 권한 팝업 | 불필요 | 시스템 피커 사용 |
+| 런타임 카메라 권한 팝업 | 표시됨 | "사진 찍기"를 처음 고를 때 iOS가 표시 |
 | 추가 Capability | 불필요 | |
 
 ---
 
-## 8. App Store Privacy Manifest
+## 8. App Store 개인정보 선언
 
-> ⚠️ **iOS 17.2+ SDK 배포 시 Apple 필수 요구사항**
+기프트샵이 받는 데이터는 아래와 같습니다. 스토어 개인정보 항목을 작성할 때 참고해 주세요.
 
-GiftShop SDK를 탑재한 앱을 App Store에 제출할 때, App Store Connect → **개인 정보 보호 관행**에 선언합니다.
+| 데이터 유형 | 수집하는 때 | 목적 |
+|------------|------------|------|
+| 사용자 ID | 기프트샵에 들어올 때 (매체사 회원 식별자) | 앱 기능 |
+| 전화번호 | 주문할 때, 1:1 문의를 등록할 때 | 앱 기능 |
+| 구입 내역 | 주문할 때 | 앱 기능 |
+| 고객 지원 | 1:1 문의를 등록할 때 (문의 내용) | 앱 기능 |
+| 사진 또는 비디오 | 1:1 문의에 사진을 첨부할 때 (선택, 사진만) | 앱 기능 |
 
-| 데이터 유형 | 수집 | 목적 |
-|------------|:---:|------|
-| 기기 또는 기타 ID | O | 앱 기능 (사용자 식별) |
-
-> 기기 전화번호는 SDK가 직접 수집하지 않습니다. 발신자 번호는 매체앱이 `senderPhone`으로 전달하거나 사용자가 직접 입력합니다.
+> SDK는 기기에서 전화번호나 기기 ID를 읽지 않습니다. 전화번호는 매체앱이 `senderPhone`으로 전달한 값이거나, 사용자가 입력하거나 연락처에서 고른 값입니다.
 
 ---
 
